@@ -2,6 +2,7 @@
 #include "CommandLineParser_base.h"
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace CommandLineParser
 {
@@ -24,13 +25,25 @@ namespace CommandLineParser
 		size_t getValueCount() const { return m_values.size(); }
 		size_t getNameCount() const { return m_names.size(); }
 
-		const std::vector<std::string>& getNames() const { return m_names; }
-		const std::string& getName(size_t index = 0) const { return m_names[index]; }
-		const std::string& getValue(size_t index = 0) const
-		{			
-			return m_values[index];
+		// Ref-qualified: calls on a temporary (e.g. list.getArgument("x").getValues())
+		// return by value so range-for over the result cannot dangle.
+		const std::vector<std::string>& getNames() const& { return m_names; }
+		std::vector<std::string> getNames() && { return std::move(m_names); }
+		// Out-of-range index returns an empty string.
+		const std::string& getName(size_t index = 0) const&
+		{
+			static const std::string empty;
+			return index < m_names.size() ? m_names[index] : empty;
 		}
-		const std::vector<std::string>& getValues() const { return m_values; }
+		std::string getName(size_t index = 0) && { return index < m_names.size() ? std::move(m_names[index]) : std::string(); }
+		const std::string& getValue(size_t index = 0) const&
+		{
+			static const std::string empty;
+			return index < m_values.size() ? m_values[index] : empty;
+		}
+		std::string getValue(size_t index = 0) && { return index < m_values.size() ? std::move(m_values[index]) : std::string(); }
+		const std::vector<std::string>& getValues() const& { return m_values; }
+		std::vector<std::string> getValues() && { return std::move(m_values); }
 
 
 		bool hasName(const std::string& name) const;

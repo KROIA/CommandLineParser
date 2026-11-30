@@ -30,6 +30,8 @@ public:
 		ADD_TEST(TST_argumentList::str_multipleArgs);
 		ADD_TEST(TST_argumentList::hasArgument_lookup);
 		ADD_TEST(TST_argumentList::getValueIfExists_lookup);
+		ADD_TEST(TST_argumentList::getArgument_temporaryRangeFor);
+		ADD_TEST(TST_argumentList::outOfRangeIndexReturnsEmpty);
 	}
 
 private:
@@ -270,6 +272,34 @@ private:
 		TEST_ASSERT_TRUE(list.getValueIfExists("port", v));
 		TEST_COMPARE(v, std::string("9090"));
 		TEST_ASSERT_FALSE(list.getValueIfExists("missing", v));
+	}
+
+	// Regression CLP-1: getArgument() returns a temporary; getters on it must not dangle.
+	TEST_FUNCTION(getArgument_temporaryRangeFor)
+	{
+		TEST_START;
+		ArgumentList list;
+		TEST_ASSERT_TRUE(list.parse(std::string("-list=alpha;beta;gamma")));
+		std::vector<std::string> seen;
+		for (const auto& v : list.getArgument("list").getValues())
+			seen.push_back(v);
+		TEST_COMPARE(seen.size(), (size_t)3);
+		TEST_COMPARE(seen[0], std::string("alpha"));
+		TEST_COMPARE(seen[1], std::string("beta"));
+		TEST_COMPARE(seen[2], std::string("gamma"));
+		std::string first = list.getArgument("list").getValue();
+		TEST_COMPARE(first, std::string("alpha"));
+	}
+
+	// CLP-2: out-of-range index yields "" instead of UB.
+	TEST_FUNCTION(outOfRangeIndexReturnsEmpty)
+	{
+		TEST_START;
+		Argument a("x", "1");
+		TEST_COMPARE(a.getValue(5), std::string(""));
+		TEST_COMPARE(a.getName(5), std::string(""));
+		ArgumentList list;
+		TEST_COMPARE(list.getArgument("missing").getValue(1), std::string(""));
 	}
 };
 
